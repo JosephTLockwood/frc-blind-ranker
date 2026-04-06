@@ -47,35 +47,53 @@ export function personalizedRanking(allTeams, weights) {
     .map((t, i) => ({ ...t, personalRank: i + 1 }));
 }
 
+const PROFILE_GAP = 0.03;
+
 const PROFILES = [
   { key: 'auto', label: 'Auto Strategist', description: 'You prioritize autonomous scoring above all else.' },
   { key: 'steadyScoring', label: 'Consistency King', description: 'You value reliable, steady teleop performance.' },
   { key: 'clutchFactor', label: 'Clutch Chaser', description: 'You love teams that deliver in crunch time.' },
-  { key: 'climb', label: 'Tower Master', description: 'Endgame climbing ability is what catches your eye.' },
+  { key: 'driverIQ', label: 'Mastermind', description: 'You value skilled driving — transition scoring without relying on opponent fouls.' },
 ];
 
-// Determine scout profile based on dominant weight
+const COMBO_PROFILES = {
+  'auto+steadyScoring':         { label: 'Steady Starter',       description: 'You like teams that are reliable from autonomous through teleop.' },
+  'auto+clutchFactor':          { label: 'Full Send',            description: 'You trust teams that dominate early and close strong.' },
+  'auto+driverIQ':              { label: 'Autonomous Authority', description: 'You want smart teams that start strong.' },
+  'clutchFactor+steadyScoring': { label: 'Endurance Expert',     description: 'You value teams that perform all match long.' },
+  'driverIQ+steadyScoring':     { label: 'Fundamentals First',   description: 'You appreciate solid, skilled gameplay.' },
+  'clutchFactor+driverIQ':      { label: 'X-Factor Scout',       description: 'You hunt for teams with the intangible quality that wins matches.' },
+};
+
+function comboKey(keyA, keyB) {
+  return [keyA, keyB].sort().join('+');
+}
+
+// Determine scout profile based on dominant weight(s)
 export function getScoutProfile(weights) {
   const sorted = STAT_KEYS
     .map(k => ({ key: k, weight: weights[k] }))
     .sort((a, b) => b.weight - a.weight);
 
-  const top = sorted[0];
-  const second = sorted[1];
+  const gap12 = sorted[0].weight - sorted[1].weight;
+  const gap23 = sorted[1].weight - sorted[2].weight;
 
-  // If top two are within 5% of each other, call it balanced
-  if (top.weight - second.weight < 0.05) {
-    return {
-      label: 'Balanced Scout',
-      description: 'You evaluate teams holistically — no single stat dominates your picks.',
-      weights: sorted,
-    };
+  // Single stat clearly dominant
+  if (gap12 > PROFILE_GAP) {
+    const profile = PROFILES.find(p => p.key === sorted[0].key);
+    return { label: profile.label, description: profile.description, weights: sorted };
   }
 
-  const profile = PROFILES.find(p => p.key === top.key);
+  // Top two stats form a cluster above the rest
+  if (gap23 > PROFILE_GAP) {
+    const combo = COMBO_PROFILES[comboKey(sorted[0].key, sorted[1].key)];
+    return { label: combo.label, description: combo.description, weights: sorted };
+  }
+
+  // Truly balanced
   return {
-    label: profile.label,
-    description: profile.description,
+    label: 'Balanced Scout',
+    description: 'You evaluate teams holistically — no single stat dominates your picks.',
     weights: sorted,
   };
 }

@@ -1,7 +1,7 @@
 import StatBar from './StatBar';
 import { STAT_LABELS, STAT_KEYS, STAT_DESCRIPTIONS } from '../data/teams';
 
-function TeamCard({ funny, team, onPick }) {
+function TeamCard({ funny, team, record, onPick }) {
   const avg = Math.round(STAT_KEYS.reduce((sum, key) => sum + team.pct[key], 0) / STAT_KEYS.length);
 
   return (
@@ -13,6 +13,9 @@ function TeamCard({ funny, team, onPick }) {
     >
       <div className="shrink-0 text-xl md:text-4xl mb-1 text-center">{funny.emoji}</div>
       <h3 className="shrink-0 text-xs md:text-sm font-medium text-slate-400 mb-1 text-center truncate">{funny.name}</h3>
+      {record && (record.wins > 0 || record.losses > 0) && (
+        <p className="shrink-0 text-[10px] text-slate-500 text-center mb-1">{record.wins}-{record.losses}</p>
+      )}
       <div className="flex-1 flex flex-col justify-evenly min-h-0 gap-1">
         {STAT_KEYS.map((key) => (
           <StatBar key={key} label={STAT_LABELS[key]} pct={team.pct[key]} description={STAT_DESCRIPTIONS[key]} />
@@ -31,17 +34,17 @@ function TeamCard({ funny, team, onPick }) {
   );
 }
 
-export default function MatchupCard({ teamA, teamB, funnyNames, onPick }) {
+export default function MatchupCard({ teamA, teamB, funnyNames, records, currentRound, onPick }) {
   return (
     <div className="animate-in h-full">
       <div className="flex flex-col sm:flex-row gap-2 md:gap-6 items-stretch h-full max-w-3xl mx-auto">
-        <TeamCard funny={funnyNames[teamA.id]} team={teamA} onPick={() => onPick(teamA)} />
+        <TeamCard funny={funnyNames[teamA.id]} team={teamA} record={currentRound > 1 ? records?.[teamA.id] : null} onPick={() => onPick(teamA)} />
 
         <div className="flex items-center justify-center shrink-0">
           <span className="text-slate-500 text-xs font-medium tracking-widest uppercase">vs</span>
         </div>
 
-        <TeamCard funny={funnyNames[teamB.id]} team={teamB} onPick={() => onPick(teamB)} />
+        <TeamCard funny={funnyNames[teamB.id]} team={teamB} record={currentRound > 1 ? records?.[teamB.id] : null} onPick={() => onPick(teamB)} />
       </div>
     </div>
   );

@@ -4,8 +4,9 @@ import ProgressBar from './components/ProgressBar';
 import RoundHeader from './components/RoundHeader';
 import RevealModal from './components/RevealModal';
 import RankingsView from './components/RankingsView';
-import { getFirstRoundMatchups, ROUND_NAMES, bracketTeams } from './data/teams';
+import { ROUND_NAMES, bracketTeams } from './data/teams';
 import { assignFunnyNames } from './utils/funnyNames';
+import { getSwissRound1Matchups, buildSwissRoundMatchups, initRecords, updateRecords } from './utils/swiss';
 import teams from './data/teams';
 
 const SCREENS = {
@@ -16,27 +17,19 @@ const SCREENS = {
   REVEAL: 'reveal',
 };
 
-function buildNextRoundMatchups(winners) {
-  const matchups = [];
-  for (let i = 0; i < winners.length; i += 2) {
-    if (winners[i + 1]) {
-      const swap = Math.random() < 0.5;
-      matchups.push({ teamA: swap ? winners[i + 1] : winners[i], teamB: swap ? winners[i] : winners[i + 1] });
-    }
-  }
-  return matchups;
-}
+const TOTAL_ROUNDS = 4;
 
 function initState() {
-  const firstRound = getFirstRoundMatchups();
+  const round1Matchups = getSwissRound1Matchups(bracketTeams);
   const funnyNames = assignFunnyNames(teams);
+  const records = initRecords(bracketTeams);
   return {
     screen: SCREENS.LANDING,
-    currentRound: 32,
+    currentRound: 1,
     matchupIndex: 0,
-    matchups: { 32: firstRound },
-    winners: { 32: [], 16: [], 8: [], 4: [], 2: [] },
-    losers: { 32: [], 16: [], 8: [], 4: [], 2: [] },
+    matchups: { 1: round1Matchups },
+    roundResults: { 1: [], 2: [], 3: [], 4: [] },
+    records,
     picks: [],
     funnyNames,
   };
@@ -53,29 +46,43 @@ function reducer(state, action) {
     case 'PICK': {
       const { winner, loser } = action;
       const round = state.currentRound;
-      const newWinners = { ...state.winners, [round]: [...state.winners[round], winner] };
-      const newLosers = { ...state.losers, [round]: [...state.losers[round], loser] };
+
+      const newRoundResults = {
+        ...state.roundResults,
+        [round]: [...state.roundResults[round], { winner, loser }],
+      };
+      const newRecords = updateRecords(state.records, [{ winner, loser }]);
       const newPicks = [...state.picks, { chosen: winner, rejected: loser }];
       const nextIdx = state.matchupIndex + 1;
       const roundMatchups = state.matchups[round];
 
+      // More matchups in this round
       if (nextIdx < roundMatchups.length) {
-        return { ...state, matchupIndex: nextIdx, winners: newWinners, losers: newLosers, picks: newPicks };
-      }
-
-      const nextRound = round / 2;
-
-      if (nextRound < 2) {
         return {
           ...state,
-          screen: SCREENS.REVEAL,
-          winners: newWinners,
-          losers: newLosers,
+          matchupIndex: nextIdx,
+          roundResults: newRoundResults,
+          records: newRecords,
           picks: newPicks,
         };
       }
 
-      const nextMatchups = buildNextRoundMatchups(newWinners[round]);
+      // Round complete
+      const nextRound = round + 1;
+
+      // All rounds done → reveal
+      if (nextRound > TOTAL_ROUNDS) {
+        return {
+          ...state,
+          screen: SCREENS.REVEAL,
+          roundResults: newRoundResults,
+          records: newRecords,
+          picks: newPicks,
+        };
+      }
+
+      // Build next round matchups using Swiss pairing
+      const nextMatchups = buildSwissRoundMatchups(bracketTeams, newRecords);
 
       return {
         ...state,
@@ -83,8 +90,8 @@ function reducer(state, action) {
         currentRound: nextRound,
         matchupIndex: 0,
         matchups: { ...state.matchups, [nextRound]: nextMatchups },
-        winners: newWinners,
-        losers: newLosers,
+        roundResults: newRoundResults,
+        records: newRecords,
         picks: newPicks,
       };
     }
@@ -107,16 +114,12 @@ export default function App() {
   const totalInRound = state.matchups[state.currentRound]?.length || 0;
   const roundName = ROUND_NAMES[state.currentRound];
 
-  const totalPicks = Object.values(state.winners).reduce((sum, arr) => sum + arr.length, 0);
+  const totalPicks = state.picks.length;
 
-  const bracketResults = useMemo(() => {
-    const results = {};
-    for (const round of [32, 16, 8, 4, 2]) {
-      results[round] = state.winners[round];
-      results[`${round}_losers`] = state.losers[round];
-    }
-    return results;
-  }, [state.winners, state.losers]);
+  const swissResults = useMemo(() => ({
+    roundResults: state.roundResults,
+    records: state.records,
+  }), [state.roundResults, state.records]);
 
   if (state.screen === SCREENS.LANDING) {
     return <LandingScreen onStart={() => dispatch({ type: 'VIEW_RANKINGS' })} />;
@@ -145,7 +148,8 @@ export default function App() {
   if (state.screen === SCREENS.REVEAL) {
     return (
       <RevealModal
-        bracketResults={bracketResults}
+        swissResults={swissResults}
+        swissTeams={bracketTeams}
         funnyNames={state.funnyNames}
         allTeams={teams}
         picks={state.picks}
@@ -163,7 +167,7 @@ export default function App() {
             <span><span className="text-accent">Blind</span> Bot Bracket</span>
           </h1>
           <div className="text-sm text-slate-400">
-            {totalPicks} / 31 picks
+            {totalPicks} / 32 picks
           </div>
         </div>
       </header>
@@ -184,6 +188,8 @@ export default function App() {
               teamA={currentMatchup.teamA}
               teamB={currentMatchup.teamB}
               funnyNames={state.funnyNames}
+              records={state.records}
+              currentRound={state.currentRound}
               onPick={(winner) => {
                 const loser = winner.id === currentMatchup.teamA.id
                   ? currentMatchup.teamB

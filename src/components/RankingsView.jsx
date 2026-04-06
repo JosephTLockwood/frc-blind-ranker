@@ -36,7 +36,7 @@ function TeamRow({ team, funny, isQualifier }) {
         <span className="text-sm font-medium text-slate-300 truncate">{funny.name}</span>
         {isQualifier && (
           <span className="ml-auto text-[10px] font-semibold uppercase tracking-wider text-accent bg-accent/10 px-2 py-0.5 rounded-full shrink-0">
-            Bracket
+            Swiss
           </span>
         )}
       </div>
@@ -74,7 +74,7 @@ export default function RankingsView({ teams, bracketTeams, funnyNames, onStartB
             onClick={onStartBracket}
             className="bg-accent hover:bg-accent-hover text-slate-950 font-medium py-1.5 px-4 rounded-lg text-sm transition-colors"
           >
-            Start Bracket
+            Start Tournament
           </button>
         </div>
       </header>
@@ -82,7 +82,7 @@ export default function RankingsView({ teams, bracketTeams, funnyNames, onStartB
       <main className="flex-1 px-4 py-4">
         <div className="max-w-3xl mx-auto">
           <p className="text-slate-500 text-xs mb-4 text-center">
-            40 teams ranked by composite score. Top 32 qualify for the blind bracket.
+            40 teams ranked by composite score. Top 16 enter the Swiss tournament.
           </p>
           {tiers.map(({ tier, teams: tierTeams }) => (
             <div key={tier}>
@@ -104,7 +104,7 @@ export default function RankingsView({ teams, bracketTeams, funnyNames, onStartB
               onClick={onStartBracket}
               className="bg-accent hover:bg-accent-hover text-slate-950 font-medium py-2.5 px-6 rounded-lg text-sm transition-colors"
             >
-              Start the Bracket
+              Start the Tournament
             </button>
           </div>
         </div>

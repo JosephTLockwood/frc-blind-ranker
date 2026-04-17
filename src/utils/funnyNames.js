@@ -47,6 +47,7 @@ const MASCOTS = [
   { noun: "Grippers", emoji: "\u{1F9B6}" },
   { noun: "Actuators", emoji: "\u{1F3AF}" },
   { noun: "Capacitors", emoji: "\u{1F4A2}" },
+  { noun: "Sprockets", emoji: "\u{1F6E0}\uFE0F" },
 ];
 
 function shuffle(array) {
